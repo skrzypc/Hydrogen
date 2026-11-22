@@ -38,6 +38,8 @@ namespace Hydrogen
         builder.Read("GBuffer_RM", FGAccess::Read::ShaderResource);
         builder.Read("SceneDepth", FGAccess::Read::ShaderResource);
 
+        builder.Read("TLAS", FGAccess::Read::AccelerationStructure);
+
         builder.Write("ReSTIR_InitialReservoirs", FGAccess::Write::UnorderedAccess);
 
         const Texture::Desc& desc = builder.GetTextureDesc("GBuffer_Albedo");
@@ -61,6 +63,7 @@ namespace Hydrogen
             .roughnessMetallicIndex = fgExecuteContext.GetSRVIndex("GBuffer_RM"),
             .depthIndex = fgExecuteContext.GetSRVIndex("SceneDepth"),
             .reservoirIndex = fgExecuteContext.GetUAVIndex("ReSTIR_InitialReservoirs"),
+            .tlasIndex = fgExecuteContext.GetSRVIndex("TLAS"),
         };
         graphicsContext.SetComputePushConstants(push);
 

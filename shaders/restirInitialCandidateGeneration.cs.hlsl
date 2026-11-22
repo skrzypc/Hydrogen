@@ -10,6 +10,7 @@ struct PushConstants
     uint roughnessMetallicIndex;
     uint depthIndex;
     uint reservoirIndex;
+    uint tlasIndex;
 };
 
 ConstantBuffer<PushConstants> g_push : register(b0, space0);
@@ -102,6 +103,33 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
     reservoir.contributionWeight = selectedPHat > 0.0f ?
         reservoir.weightSum / (float(reservoir.sampleCount) * selectedPHat) :
         0.0f;
+
+    // Visibility: one shadow ray on the selected light, so reuse only shares unoccluded samples.
+    if (reservoir.contributionWeight > 0.0f)
+    {
+        RaytracingAccelerationStructure tlas = ResourceDescriptorHeap[g_push.tlasIndex];
+
+        GpuLight selectedLight = lightsBuffer.Load(reservoir.lightIndex);
+
+        float3 lightDirection;
+        float lightDistance;
+        GetLightDirectionAndDistance(selectedLight, surfaceWorldPosition, lightDirection, lightDistance);
+
+        RayDesc shadowRay;
+        shadowRay.Origin = OffsetRayOrigin(surfaceWorldPosition, DecodeOctahedral(normalTarget[pixel].zw));
+        shadowRay.Direction = lightDirection;
+        shadowRay.TMin = 0.0f;
+        shadowRay.TMax = lightDistance > 0.0f ? lightDistance * 0.999f : 100000.0f;
+
+        RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> rayQuery;
+        rayQuery.TraceRayInline(tlas, RAY_FLAG_NONE, 0xFF, shadowRay);
+        rayQuery.Proceed();
+
+        if (rayQuery.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+        {
+            reservoir.contributionWeight = 0.0f;
+        }
+    }
 
     reservoirBuffer[pixelIndex] = reservoir;
 }

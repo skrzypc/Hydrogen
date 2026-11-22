@@ -17,6 +17,7 @@ namespace Hydrogen
             uint32 roughnessMetallicIndex;
             uint32 depthIndex;
             uint32 reservoirIndex;
+            uint32 tlasIndex;
         };
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
