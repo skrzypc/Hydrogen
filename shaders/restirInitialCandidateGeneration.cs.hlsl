@@ -11,6 +11,7 @@ struct PushConstants
     uint depthIndex;
     uint reservoirIndex;
     uint tlasIndex;
+    uint candidateCount;
 };
 
 ConstantBuffer<PushConstants> g_push : register(b0, space0);
@@ -65,7 +66,7 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
     
     StructuredBuffer<GpuLight> lightsBuffer = ResourceDescriptorHeap[g_frame.lightBufferIndex];
 
-    const uint candidateCount = 8;
+    const uint candidateCount = g_push.candidateCount;
     float selectedPHat = 0.0f;
     for (uint i = 0; i < candidateCount; ++i)
     {
@@ -93,7 +94,7 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
             
             const float candidateRisWeight = candidatePHat * candidateLightWeight; // pHat / pdf
 
-            if (UpdateReservoir(reservoir, candidateLightIndex, candidateRisWeight, rngState))
+            if (UpdateReservoir(reservoir, candidateLightIndex, candidateRisWeight, 1, rngState))
             {
                 selectedPHat = candidatePHat;
             }
@@ -111,21 +112,9 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
 
         GpuLight selectedLight = lightsBuffer.Load(reservoir.lightIndex);
 
-        float3 lightDirection;
-        float lightDistance;
-        GetLightDirectionAndDistance(selectedLight, surfaceWorldPosition, lightDirection, lightDistance);
+        float3 geometricNormal = DecodeOctahedral(normalTarget[pixel].zw);
 
-        RayDesc shadowRay;
-        shadowRay.Origin = OffsetRayOrigin(surfaceWorldPosition, DecodeOctahedral(normalTarget[pixel].zw));
-        shadowRay.Direction = lightDirection;
-        shadowRay.TMin = 0.0f;
-        shadowRay.TMax = lightDistance > 0.0f ? lightDistance * 0.999f : 100000.0f;
-
-        RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> rayQuery;
-        rayQuery.TraceRayInline(tlas, RAY_FLAG_NONE, 0xFF, shadowRay);
-        rayQuery.Proceed();
-
-        if (rayQuery.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+        if (!TraceVisibilityRayInline(tlas, surfaceWorldPosition, geometricNormal, selectedLight))
         {
             reservoir.contributionWeight = 0.0f;
         }

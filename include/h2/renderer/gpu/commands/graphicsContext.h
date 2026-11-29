@@ -37,6 +37,14 @@ namespace Hydrogen
                                                               gpuAddress);
         }
 
+        template <typename T> void SetComputePassData(const T& data)
+        {
+            auto [pCpuData, gpuAddress] = s_pUploadBuffer->Allocate(sizeof(T));
+            memcpy(pCpuData, &data, sizeof(T));
+            m_pCommandList->SetComputeRootConstantBufferView(static_cast<uint32>(eRootParam::PassConstantBuffer),
+                                                             gpuAddress);
+        }
+
         template <typename T> void SetPushConstants(const T& data)
         {
             H2_VERIFY_STATIC(sizeof(T) <= RootSignature::PushConstantCount * sizeof(uint32));

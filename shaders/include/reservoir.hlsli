@@ -12,20 +12,26 @@ void InitializeReservoir(out Reservoir reservoir)
     reservoir.weightSum = 0.0f;
 }
 
-bool UpdateReservoir(inout Reservoir reservoir, uint lightIndex, float weight, inout RngState rngState)
+// Streams one sample into the reservoir
+// `weight` : the sample's resampling weight
+// `sampleCount` : how many samples it stands for
+//      Raw candidate passes p_hat / pdf and 1
+//      Whole reservoir being reused passes p_hat * W * M (p_hat evaluated at the receiving surface) and its M.
+bool UpdateReservoir(inout Reservoir reservoir, uint lightIndex, float weight, uint sampleCount,
+                     inout RngState rngState)
 {
-    bool candidateAccepted = false;
-    
+    bool sampleAccepted = false;
+
     reservoir.weightSum += weight;
-    reservoir.sampleCount++;
+    reservoir.sampleCount += sampleCount;
 
     if (weight > 0.0f && NextRandomFloat(rngState) < (weight / reservoir.weightSum))
     {
         reservoir.lightIndex = lightIndex;
-        candidateAccepted = true;
+        sampleAccepted = true;
     }
 
-    return candidateAccepted;
+    return sampleAccepted;
 }
 
 #endif // RESERVOIR_HLSLI

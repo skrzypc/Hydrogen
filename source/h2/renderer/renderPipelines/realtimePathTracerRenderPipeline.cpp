@@ -21,6 +21,7 @@ namespace Hydrogen
         m_buildTlasPass.Initialize(device, shaderCompiler);
         m_tonemapPass.Initialize(device, shaderCompiler);
         m_restirInitialCandidateGenerationPass.Initialize(device, shaderCompiler);
+        m_restirSpatialReusePass.Initialize(device, shaderCompiler);
         m_restirShadingPass.Initialize(device, shaderCompiler);
         m_accumulationPass.Initialize(device, shaderCompiler);
         m_accumulationPass.CreateAccumulationTarget(renderWidth, renderHeight);
@@ -126,6 +127,11 @@ namespace Hydrogen
                                 Buffer::Desc{.elementCount = frameContext.renderWidth * frameContext.renderHeight,
                                              .stride = sizeof(Reservoir),
                                              .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
+
+        frameGraph.CreateBuffer("ReSTIR_SpatialReservoirs",
+                                Buffer::Desc{.elementCount = frameContext.renderWidth * frameContext.renderHeight,
+                                             .stride = sizeof(Reservoir),
+                                             .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
     }
 
     std::string_view RealtimePathTracerRenderPipeline::Render(FrameGraph& frameGraph, const FrameContext& frameContext)
@@ -139,17 +145,30 @@ namespace Hydrogen
         m_gBufferPass.renderObjects = frameContext.renderScene.objects;
         frameGraph.AddPass("GBuffer", m_gBufferPass);
 
-        frameGraph.AddPass("ReSTIR_CandidatesGeneration", m_restirInitialCandidateGenerationPass,
-                           FGPassFlags::NeverCull);
+        m_restirInitialCandidateGenerationPass.candidateCount = static_cast<uint32>(m_candidateCount);
+        frameGraph.AddPass("ReSTIR_CandidatesGeneration", m_restirInitialCandidateGenerationPass);
 
+        if (m_spatialReuse)
+        {
+            m_restirSpatialReusePass.neighborCount = static_cast<uint32>(m_spatialNeighborCount);
+            m_restirSpatialReusePass.radiusPixels = static_cast<uint32>(m_spatialRadius);
+            frameGraph.AddPass("ReSTIR_SpatialReuse", m_restirSpatialReusePass);
+
+            m_restirShadingPass.reservoirs = m_restirSpatialReusePass.output;
+        }
+        else
+        {
+            m_restirShadingPass.reservoirs = m_restirSpatialReusePass.input;
+        }
         frameGraph.AddPass("ReSTIR_Shading", m_restirShadingPass);
 
         if (m_accumulate)
         {
             m_accumulationPass.frameNumber = frameContext.frameNumber;
-            m_accumulationPass.resetAccumulation = frameContext.sceneChanged;
+            m_accumulationPass.resetAccumulation = frameContext.sceneChanged || m_settingsChanged;
             frameGraph.AddPass("Accumulation", m_accumulationPass);
         }
+        m_settingsChanged = false;
 
         frameGraph.AddPass("Tonemap", m_tonemapPass);
 
@@ -158,6 +177,16 @@ namespace Hydrogen
 
     void RealtimePathTracerRenderPipeline::BuildUI()
     {
+        ImGui::SeparatorText("ReSTIR");
+
+        m_settingsChanged |= ImGui::SliderInt("Candidates", &m_candidateCount, 1, 32);
+        m_settingsChanged |= ImGui::Checkbox("Spatial reuse", &m_spatialReuse);
+        if (m_spatialReuse)
+        {
+            m_settingsChanged |= ImGui::SliderInt("Spatial neighbors", &m_spatialNeighborCount, 0, 8);
+            m_settingsChanged |= ImGui::SliderInt("Spatial radius (px)", &m_spatialRadius, 1, 60);
+        }
+
         ImGui::SeparatorText("Debug");
 
         ImGui::Checkbox("Accumulate", &m_accumulate);

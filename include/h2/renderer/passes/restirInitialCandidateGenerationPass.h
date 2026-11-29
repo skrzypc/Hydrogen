@@ -18,7 +18,10 @@ namespace Hydrogen
             uint32 depthIndex;
             uint32 reservoirIndex;
             uint32 tlasIndex;
+            uint32 candidateCount;
         };
+
+        uint32 candidateCount = 8;
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
         void Setup(FGBuilder& builder) override;

@@ -37,6 +37,11 @@ RngState InitRng(uint2 pixelCoord, uint2 resolution, uint frameNumber)
     return JenkinsHash(rngState);
 }
 
+RngState InitRng(uint2 pixelCoord, uint2 resolution, uint frameNumber, uint passSeed)
+{
+    return JenkinsHash(uint(InitRng(pixelCoord, resolution, frameNumber)) ^ passSeed);
+}
+
 uint NextRandomUint(inout RngState state)
 {
     return Xorshift(state);

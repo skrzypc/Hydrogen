@@ -64,6 +64,7 @@ namespace Hydrogen
             .depthIndex = fgExecuteContext.GetSRVIndex("SceneDepth"),
             .reservoirIndex = fgExecuteContext.GetUAVIndex("ReSTIR_InitialReservoirs"),
             .tlasIndex = fgExecuteContext.GetSRVIndex("TLAS"),
+            .candidateCount = candidateCount,
         };
         graphicsContext.SetComputePushConstants(push);
 

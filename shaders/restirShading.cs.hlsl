@@ -76,28 +76,15 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
     
     GpuLight selectedLight = lightsBuffer.Load(reservoir.lightIndex);
 
-    float3 lightDirection;
-    float lightDistance;
-    GetLightDirectionAndDistance(selectedLight, surfaceWorldPosition, lightDirection, lightDistance);
-
-    // Check occlusion.
-    RayDesc shadowRay;
-    shadowRay.Origin = OffsetRayOrigin(surfaceWorldPosition, DecodeOctahedral(normalsEncoded.zw));
-    shadowRay.Direction = lightDirection;
-    shadowRay.TMin = 0.0f;
-    shadowRay.TMax = lightDistance > 0.0f ? lightDistance * 0.999f : 100000.0f;
-
-    RayQuery<RAY_FLAG_FORCE_OPAQUE|RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> rayQuery;
-    rayQuery.TraceRayInline(tlas, RAY_FLAG_NONE, 0xFF, shadowRay);
-    rayQuery.Proceed();
-
-    bool occlusion = (rayQuery.CommittedStatus() == COMMITTED_TRIANGLE_HIT);
-
     float3 radiance = float3(0.0f, 0.0f, 0.0f);
 
-    // Light unoccluded, calculate total contribution for given point on surface.
-    if (!occlusion)
+    // Visibility test is diabled for now, as we check this in the resue passes.
+    //if (TraceVisibilityRayInline(tlas, surfaceWorldPosition, DecodeOctahedral(normalsEncoded.zw), selectedLight))
     {
+        float3 lightDirection;
+        float lightDistance;
+        GetLightDirectionAndDistance(selectedLight, surfaceWorldPosition, lightDirection, lightDistance);
+
         float3 lightIrradiance = GetLightIrradiancePT(selectedLight, lightDirection, lightDistance);
         float3 materialBrdf = EvaluateBrdfGgx(surface, shadingNormal, V, lightDirection); // GGX
         float NoL = saturate(dot(shadingNormal, lightDirection));

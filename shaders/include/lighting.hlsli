@@ -2,6 +2,7 @@
 #define LIGHTING_HLSLI
 
 #include "rng.hlsli"
+#include "shaderUtils.hlsli"
 
 static const float3 kSkyRadiance = float3(0.05f, 0.05f, 0.05f);
 
@@ -23,6 +24,28 @@ void GetLightDirectionAndDistance(GpuLight light, float3 surfaceWorldPosition, o
         lightDistance = length(toLight);
         lightDirection = toLight / lightDistance;
     }
+}
+
+// Traces one inline shadow ray from a surface towards the light. Returns true when the light is visible.
+bool TraceVisibilityRayInline(RaytracingAccelerationStructure tlas, float3 surfacePosition, float3 geometricNormal,
+                              GpuLight light)
+{
+    float3 lightDirection;
+    float lightDistance;
+    GetLightDirectionAndDistance(light, surfacePosition, lightDirection, lightDistance);
+
+    RayDesc shadowRay;
+    shadowRay.Origin = OffsetRayOrigin(surfacePosition, geometricNormal);
+    shadowRay.Direction = lightDirection;
+    shadowRay.TMin = 0.0f;
+    // Negative distance means a directional light.
+    shadowRay.TMax = lightDistance > 0.0f ? lightDistance * 0.999f : 100000.0f;
+
+    RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> rayQuery;
+    rayQuery.TraceRayInline(tlas, RAY_FLAG_NONE, 0xFF, shadowRay);
+    rayQuery.Proceed();
+
+    return rayQuery.CommittedStatus() != COMMITTED_TRIANGLE_HIT;
 }
 
 float CalculateLuminance(const float3 input)

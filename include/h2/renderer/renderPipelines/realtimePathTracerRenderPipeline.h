@@ -5,6 +5,7 @@
 #include <h2/renderer/passes/buildTlasPass.h>
 #include <h2/renderer/passes/tonemapPass.h>
 #include <h2/renderer/passes/restirInitialCandidateGenerationPass.h>
+#include <h2/renderer/passes/restirSpatialReusePass.h>
 #include <h2/renderer/passes/restirShadingPass.h>
 #include <h2/renderer/passes/debug/accumulationPass.h>
 
@@ -33,8 +34,16 @@ namespace Hydrogen
     private:
         bool m_accumulate = false;
 
+        // ReSTIR debug parameters; changing any of them restarts accumulation.
+        bool m_spatialReuse = true;
+        int32 m_candidateCount = 8;
+        int32 m_spatialNeighborCount = 5;
+        int32 m_spatialRadius = 30;
+        bool m_settingsChanged = false;
+
         GBufferPass m_gBufferPass{};
         ReSTIRInitialCandidateGenerationPass m_restirInitialCandidateGenerationPass{};
+        ReSTIRSpatialReusePass m_restirSpatialReusePass{};
         ReSTIRShadingPass m_restirShadingPass{};
         BuildTlasPass m_buildTlasPass{};
         TonemapPass m_tonemapPass{};
