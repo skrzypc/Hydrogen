@@ -23,8 +23,6 @@ namespace Hydrogen
             uint32 accumulatedFramesCount = 0;
         };
 
-        static constexpr DXGI_FORMAT AccumulationFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
-
         std::string sceneColor = "SceneColor";
         std::string accumulationTarget = "AccumulationTarget";
 
@@ -33,14 +31,9 @@ namespace Hydrogen
         bool resetAccumulation = false;
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
-        void CreateAccumulationTarget(uint32 width, uint32 height);
         void Setup(FGBuilder& builder) override;
         void Execute(FGExecuteContext& fgExecuteContext, GraphicsContext& graphicsContext) override;
 
-        Texture* GetAccumulationTarget() const
-        {
-            return m_pAccumulationTarget.get();
-        }
         uint32 GetAccumulatedFramesCount() const
         {
             return m_accumulatedFramesCount;
@@ -52,7 +45,6 @@ namespace Hydrogen
         GpuDevice* m_pDevice = nullptr;
         PipelineState m_pso{};
 
-        std::unique_ptr<Texture> m_pAccumulationTarget{};
         uint32 m_accumulatedFramesCount = 0;
         std::optional<uint64> m_lastFrameNumber{};
 

@@ -24,7 +24,31 @@ namespace Hydrogen
         m_restirSpatialReusePass.Initialize(device, shaderCompiler);
         m_restirShadingPass.Initialize(device, shaderCompiler);
         m_accumulationPass.Initialize(device, shaderCompiler);
-        m_accumulationPass.CreateAccumulationTarget(renderWidth, renderHeight);
+
+        m_ReSTIRReservoirBuffers[0] =
+            m_pDevice->CreateBuffer(L"ReSTIR_BufferA",
+                                    Buffer::Desc{.elementCount = renderWidth * renderHeight,
+                                                 .stride = sizeof(Reservoir),
+                                                 .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS},
+                                    ResourceState{});
+        m_ReSTIRReservoirBuffers[1] =
+            m_pDevice->CreateBuffer(L"ReSTIR_BufferB",
+                                    Buffer::Desc{.elementCount = renderWidth * renderHeight,
+                                                 .stride = sizeof(Reservoir),
+                                                 .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS},
+                                    ResourceState{});
+
+        m_pAccumulationTarget = m_pDevice->CreateTexture(L"DebugAccumulationTarget",
+                                                         Texture::Desc{
+                                                             .width = renderWidth,
+                                                             .height = renderHeight,
+                                                             .mipLevels = 1,
+                                                             .arraySize = 1,
+                                                             .format = DXGI_FORMAT_R32G32B32A32_FLOAT,
+                                                             .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+                                                             .dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                                         },
+                                                         ResourceState{.layout = D3D12_BARRIER_LAYOUT_COMMON});
     }
 
     void RealtimePathTracerRenderPipeline::Shutdown() {}
@@ -65,7 +89,6 @@ namespace Hydrogen
                                                    .optimizedClearColor = {0.0f, 0.0f},
                                                });
 
-        // Combine with GBuffer_Normal?
         frameGraph.CreateTexture("GBuffer_MotionVectors", {
                                                               .width = frameContext.renderWidth,
                                                               .height = frameContext.renderHeight,
@@ -88,7 +111,7 @@ namespace Hydrogen
                                                    .optimizedClearColor = {0.0f, 0.0f, 0.0f, 1.0f},
                                                });
 
-        frameGraph.ImportTexture("AccumulationTarget", m_accumulationPass.GetAccumulationTarget());
+        frameGraph.ImportTexture("AccumulationTarget", m_pAccumulationTarget.get());
 
         frameGraph.CreateTexture("Output", {
                                                .width = frameContext.displayWidth,
@@ -128,15 +151,17 @@ namespace Hydrogen
                                              .stride = sizeof(Reservoir),
                                              .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
 
-        frameGraph.CreateBuffer("ReSTIR_SpatialReservoirs",
-                                Buffer::Desc{.elementCount = frameContext.renderWidth * frameContext.renderHeight,
-                                             .stride = sizeof(Reservoir),
-                                             .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
+        frameGraph.ImportBuffer("ReSTIR_PreviousFrameReservoirs",
+                                m_ReSTIRReservoirBuffers.at((frameContext.frameNumber + 0) % 2).get());
+        frameGraph.ImportBuffer("ReSTIR_CurrentFrameReservoirs",
+                                m_ReSTIRReservoirBuffers.at((frameContext.frameNumber + 1) % 2).get());
     }
 
     std::string_view RealtimePathTracerRenderPipeline::Render(FrameGraph& frameGraph, const FrameContext& frameContext)
     {
         DefineFrameGraphResources(frameGraph, frameContext);
+
+        m_bHistoryValid = !frameContext.sceneChanged;
 
         m_buildTlasPass.pScene = &frameContext.gpuScene;
         frameGraph.AddPass("BuildTLAS", m_buildTlasPass);
@@ -145,21 +170,28 @@ namespace Hydrogen
         m_gBufferPass.renderObjects = frameContext.renderScene.objects;
         frameGraph.AddPass("GBuffer", m_gBufferPass);
 
+        // Spatial reuse gathers neighbors, so it needs a separate input; without it, candidates go straight into the
+        // current-frame reservoirs, which become the next frame's history.
         m_restirInitialCandidateGenerationPass.candidateCount = static_cast<uint32>(m_candidateCount);
+        m_restirInitialCandidateGenerationPass.output =
+            m_spatialReuse ? m_restirSpatialReusePass.input : m_restirSpatialReusePass.output;
         frameGraph.AddPass("ReSTIR_CandidatesGeneration", m_restirInitialCandidateGenerationPass);
+
+        if (m_temporalReuse && m_bHistoryValid)
+        {
+
+        }
+        else
+        {
+        }
 
         if (m_spatialReuse)
         {
             m_restirSpatialReusePass.neighborCount = static_cast<uint32>(m_spatialNeighborCount);
             m_restirSpatialReusePass.radiusPixels = static_cast<uint32>(m_spatialRadius);
             frameGraph.AddPass("ReSTIR_SpatialReuse", m_restirSpatialReusePass);
-
-            m_restirShadingPass.reservoirs = m_restirSpatialReusePass.output;
         }
-        else
-        {
-            m_restirShadingPass.reservoirs = m_restirSpatialReusePass.input;
-        }
+        m_restirShadingPass.reservoirs = m_restirSpatialReusePass.output;
         frameGraph.AddPass("ReSTIR_Shading", m_restirShadingPass);
 
         if (m_accumulate)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <h2/renderer/passes/renderPass.h>
 #include <h2/renderer/framegraph/frameGraphBuilder.h>
 #include <h2/renderer/gpu/pipeline/pipelineState.h>
@@ -22,6 +24,8 @@ namespace Hydrogen
         };
 
         uint32 candidateCount = 8;
+
+        std::string output = "ReSTIR_InitialReservoirs";
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
         void Setup(FGBuilder& builder) override;

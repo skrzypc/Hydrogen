@@ -40,7 +40,7 @@ namespace Hydrogen
 
         builder.Read("TLAS", FGAccess::Read::AccelerationStructure);
 
-        builder.Write("ReSTIR_InitialReservoirs", FGAccess::Write::UnorderedAccess);
+        builder.Write(output, FGAccess::Write::UnorderedAccess);
 
         const Texture::Desc& desc = builder.GetTextureDesc("GBuffer_Albedo");
         m_width = desc.width;
@@ -62,7 +62,7 @@ namespace Hydrogen
             .normalIndex = fgExecuteContext.GetSRVIndex("GBuffer_Normal"),
             .roughnessMetallicIndex = fgExecuteContext.GetSRVIndex("GBuffer_RM"),
             .depthIndex = fgExecuteContext.GetSRVIndex("SceneDepth"),
-            .reservoirIndex = fgExecuteContext.GetUAVIndex("ReSTIR_InitialReservoirs"),
+            .reservoirIndex = fgExecuteContext.GetUAVIndex(output),
             .tlasIndex = fgExecuteContext.GetSRVIndex("TLAS"),
             .candidateCount = candidateCount,
         };

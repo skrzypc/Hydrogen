@@ -32,15 +32,6 @@ namespace Hydrogen
         void DefineFrameGraphResources(FrameGraph& frameGraph, const FrameContext& frameContext);
 
     private:
-        bool m_accumulate = false;
-
-        // ReSTIR debug parameters; changing any of them restarts accumulation.
-        bool m_spatialReuse = true;
-        int32 m_candidateCount = 8;
-        int32 m_spatialNeighborCount = 5;
-        int32 m_spatialRadius = 30;
-        bool m_settingsChanged = false;
-
         GBufferPass m_gBufferPass{};
         ReSTIRInitialCandidateGenerationPass m_restirInitialCandidateGenerationPass{};
         ReSTIRSpatialReusePass m_restirSpatialReusePass{};
@@ -48,5 +39,25 @@ namespace Hydrogen
         BuildTlasPass m_buildTlasPass{};
         TonemapPass m_tonemapPass{};
         AccumulationPass m_accumulationPass{};
+
+        bool m_bHistoryValid = false;
+
+        // PERSISTENT RESOURCES
+        // > ReSTIR ping-pong reservoirs.
+        std::array<std::unique_ptr<Buffer>, 2> m_ReSTIRReservoirBuffers{};
+
+        // > Debug accumulation target.
+        std::unique_ptr<Texture> m_pAccumulationTarget{};
+        //
+
+        // DEBUG SETTINGS
+        bool m_accumulate = false;
+        bool m_spatialReuse = true;
+        bool m_temporalReuse = true;
+        int32 m_candidateCount = 8;
+        int32 m_spatialNeighborCount = 5;
+        int32 m_spatialRadius = 30;
+        bool m_settingsChanged = false;
+        //
     };
 } // namespace Hydrogen

@@ -27,24 +27,7 @@ namespace Hydrogen
         };
 
         m_pso.CreateCompute(device, psoDesc);
-    }
 
-    void AccumulationPass::CreateAccumulationTarget(uint32 width, uint32 height)
-    {
-        const Texture::Desc desc{
-            .width = width,
-            .height = height,
-            .mipLevels = 1,
-            .arraySize = 1,
-            .format = AccumulationFormat,
-            .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
-            .dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-        };
-
-        // A defined layout: the frame graph returns imported textures to it after every frame, and a barrier
-        // from UNDEFINED would not guarantee that the accumulated sum survives.
-        m_pAccumulationTarget = m_pDevice->CreateTexture(L"DebugAccumulationTarget", desc,
-                                                         ResourceState{.layout = D3D12_BARRIER_LAYOUT_COMMON});
         m_accumulatedFramesCount = 0;
     }
 
