@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include <SimpleMath.h>
 
 #include <h2/core/basicTypes.h>
@@ -27,6 +29,16 @@ namespace Hydrogen
     inline constexpr Vector3 Forward = {0.f, 0.f, 1.f};
     inline constexpr Vector3 Right = {1.f, 0.f, 0.f};
     inline constexpr Vector3 Up = {0.f, 1.f, 0.f};
+
+    // Reversed-Z LH projection: near maps to 1, far maps to 0.
+    inline Matrix PerspectiveFovLH_ReversedZ(float32 fovY, float32 aspect, float32 nearZ, float32 farZ)
+    {
+        const float32 h = 1.0f / std::tan(fovY * 0.5f);
+        const float32 w = h / aspect;
+        const float32 A = -nearZ / (farZ - nearZ);
+        const float32 B = nearZ * farZ / (farZ - nearZ);
+        return Matrix(w, 0, 0, 0, 0, h, 0, 0, 0, 0, A, 1, 0, 0, B, 0);
+    }
 
     // Wraps to (-180, 180].
     inline float32 WrapDegrees(float32 degrees)

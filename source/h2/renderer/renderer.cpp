@@ -179,11 +179,14 @@ namespace Hydrogen
         };
     }
 
-    void Renderer::EndFrame(uint32 frameIndex, uint64 fenceValue)
+    void Renderer::EndFrame(const FrameContext& frameContext, uint64 fenceValue)
     {
-        m_frameFenceValues[frameIndex] = fenceValue;
+        m_frameFenceValues[frameContext.frameIndex] = fenceValue;
         m_gpuScene.ClearSceneChanged();
         m_swapChain.Present();
+
+        m_previousCameraData = frameContext.renderScene.camera;
+        m_previousViewData = m_viewData;
     }
 
     void Renderer::ProcessUploadQueue()
@@ -330,16 +333,6 @@ namespace Hydrogen
         return request;
     }
 
-    // Reversed-Z LH projection: near maps to 1, far maps to 0.
-    static DirectX::XMMATRIX PerspectiveFovLH_ReversedZ(float fovY, float aspect, float nearZ, float farZ)
-    {
-        const float h = 1.0f / std::tan(fovY * 0.5f);
-        const float w = h / aspect;
-        const float A = -nearZ / (farZ - nearZ);
-        const float B = nearZ * farZ / (farZ - nearZ);
-        return DirectX::XMMATRIX(w, 0, 0, 0, 0, h, 0, 0, 0, 0, A, 1, 0, 0, B, 0);
-    }
-
     void Renderer::UpdateFrameData(const FrameContext& frameContext)
     {
         using namespace DirectX;
@@ -350,29 +343,38 @@ namespace Hydrogen
         const float32 renderHeight = static_cast<float32>(frameContext.renderHeight);
         const float32 aspect = renderWidth / renderHeight;
 
-        const Matrix view = (Matrix::CreateFromQuaternion(renderScene.camera.rotation) *
-                             Matrix::CreateTranslation(renderScene.camera.position))
-                                .Invert();
-        const Matrix proj = PerspectiveFovLH_ReversedZ(ToRadians(renderScene.camera.fovYDeg), aspect,
-                                                       renderScene.camera.nearZ, renderScene.camera.farZ);
-        const Matrix vp = view * proj;
+        const Matrix viewMatrix = (Matrix::CreateFromQuaternion(renderScene.camera.rotation) *
+                                   Matrix::CreateTranslation(renderScene.camera.position))
+                                      .Invert();
+        const Matrix projectionMatrix = PerspectiveFovLH_ReversedZ(ToRadians(renderScene.camera.fovYDeg), aspect,
+                                                                   renderScene.camera.nearZ, renderScene.camera.farZ);
+        const Matrix viewProjectionMatrix = viewMatrix * projectionMatrix;
 
-        ViewData viewData{};
-        XMStoreFloat4x4(&viewData.viewMx, view);
-        XMStoreFloat4x4(&viewData.projectionMx, proj);
-        XMStoreFloat4x4(&viewData.viewProjectionMx, vp);
-        XMStoreFloat4x4(&viewData.invViewProjectionMx, vp.Invert());
-        viewData.worldPosition = renderScene.camera.position;
-        viewData.worldDirection = Vector3::Transform(Forward, renderScene.camera.rotation);
-        viewData.nearPlane = renderScene.camera.nearZ;
-        viewData.farPlane = renderScene.camera.farZ;
-        viewData.viewportSize = {renderWidth, renderHeight};
-        viewData.exposure = renderScene.camera.exposure;
+        XMStoreFloat4x4(&m_viewData.viewMx, viewMatrix);
+        XMStoreFloat4x4(&m_viewData.projectionMx, projectionMatrix);
+        XMStoreFloat4x4(&m_viewData.viewProjectionMx, viewProjectionMatrix);
+        XMStoreFloat4x4(&m_viewData.invViewProjectionMx, viewProjectionMatrix.Invert());
+        m_viewData.worldPosition = renderScene.camera.position;
+        m_viewData.worldDirection = Vector3::Transform(Forward, renderScene.camera.rotation);
+        m_viewData.nearPlane = renderScene.camera.nearZ;
+        m_viewData.farPlane = renderScene.camera.farZ;
+        m_viewData.viewportSize = {renderWidth, renderHeight};
+        m_viewData.exposure = renderScene.camera.exposure;
+        m_viewData.prevViewProjectionMx = m_previousViewData.viewProjectionMx;
+        m_viewData.prevInvViewProjectionMx = m_previousViewData.invViewProjectionMx;
+        m_viewData.prevWorldPosition = m_previousViewData.worldPosition;
+
+        if (frameContext.frameNumber == 0ull) [[unlikely]]
+        {
+            m_viewData.prevViewProjectionMx = m_viewData.viewProjectionMx;
+            m_viewData.prevInvViewProjectionMx = m_viewData.invViewProjectionMx;
+            m_viewData.prevWorldPosition = m_viewData.worldPosition;
+        }
 
         const uint32 viewDataIndex = 0;
         const uint32 viewDataSlotIndex = m_maxViews * frameContext.frameIndex + viewDataIndex;
         const uint32 viewDataSlotOffset = (sizeof(ViewData) * viewDataSlotIndex);
-        m_viewBuffer->Write(&viewData, sizeof(ViewData), viewDataSlotOffset);
+        m_viewBuffer->Write(&m_viewData, sizeof(ViewData), viewDataSlotOffset);
 
         FrameData frameData{};
         frameData.viewBufferIndex = m_viewBufferSrv.index;
@@ -469,8 +471,6 @@ namespace Hydrogen
              frameContext.renderScene.camera.position != m_previousCameraData.position ||
              frameContext.renderScene.camera.rotation != m_previousCameraData.rotation);
 
-        m_previousCameraData = frameContext.renderScene.camera;
-
         UpdateFrameData(frameContext);
 
         m_frameGraph.BeginFrame(frameContext.frameNumber);
@@ -512,6 +512,6 @@ namespace Hydrogen
 
         m_frameGraph.Reset();
 
-        EndFrame(frameContext.frameIndex, fenceValue);
+        EndFrame(frameContext, fenceValue);
     }
 } // namespace Hydrogen

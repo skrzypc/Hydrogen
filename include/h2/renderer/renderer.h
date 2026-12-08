@@ -59,7 +59,7 @@ namespace Hydrogen
         void SwitchRenderPipeline(eRenderPipelineType type);
 
         [[nodiscard]] FrameContext BeginFrame(const RenderScene& renderScene, float64 time, float32 deltaTime);
-        void EndFrame(uint32 frameIndex, uint64 fenceValue);
+        void EndFrame(const FrameContext& frameContext, uint64 fenceValue);
 
         void UpdateFrameData(const FrameContext& frameContext);
         void PrepareFrameCaptureTarget(const FrameContext& frameContext);
@@ -83,6 +83,8 @@ namespace Hydrogen
         std::unique_ptr<UploadBuffer> m_viewBuffer = nullptr;
         ShaderResourceViewHandle m_viewBufferSrv{};
         uint32 m_maxViews = 16;
+        ViewData m_viewData{};
+        ViewData m_previousViewData{};
 
         std::unique_ptr<Texture> m_frameCaptureTarget = nullptr;
         std::filesystem::path m_captureDir{};

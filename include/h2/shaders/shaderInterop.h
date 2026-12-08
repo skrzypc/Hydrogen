@@ -110,7 +110,13 @@ namespace Hydrogen
 
         float2 viewportSize;
         float exposure;
-        uint _pad;
+        uint _pad0;
+
+        float4x4 prevViewProjectionMx;
+        float4x4 prevInvViewProjectionMx;
+
+        float3 prevWorldPosition;
+        uint _pad1;
     };
 
     struct Reservoir
