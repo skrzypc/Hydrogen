@@ -21,6 +21,7 @@ namespace Hydrogen
         m_buildTlasPass.Initialize(device, shaderCompiler);
         m_tonemapPass.Initialize(device, shaderCompiler);
         m_restirInitialCandidateGenerationPass.Initialize(device, shaderCompiler);
+        m_restirTemporalReusePass.Initialize(device, shaderCompiler);
         m_restirSpatialReusePass.Initialize(device, shaderCompiler);
         m_restirShadingPass.Initialize(device, shaderCompiler);
         m_accumulationPass.Initialize(device, shaderCompiler);
@@ -146,14 +147,14 @@ namespace Hydrogen
                                                             .stride = 1,
                                                             .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
 
-        frameGraph.CreateBuffer("ReSTIR_InitialReservoirs",
+        frameGraph.CreateBuffer("ReSTIR_WorkingReservoirs",
                                 Buffer::Desc{.elementCount = frameContext.renderWidth * frameContext.renderHeight,
                                              .stride = sizeof(Reservoir),
                                              .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS});
 
-        frameGraph.ImportBuffer("ReSTIR_PreviousFrameReservoirs",
+        frameGraph.ImportBuffer("ReSTIR_HistoryReservoirs",
                                 m_ReSTIRReservoirBuffers.at((frameContext.frameNumber + 0) % 2).get());
-        frameGraph.ImportBuffer("ReSTIR_CurrentFrameReservoirs",
+        frameGraph.ImportBuffer("ReSTIR_FinalReservoirs",
                                 m_ReSTIRReservoirBuffers.at((frameContext.frameNumber + 1) % 2).get());
     }
 
@@ -170,28 +171,19 @@ namespace Hydrogen
         m_gBufferPass.renderObjects = frameContext.renderScene.objects;
         frameGraph.AddPass("GBuffer", m_gBufferPass);
 
-        // Spatial reuse gathers neighbors, so it needs a separate input; without it, candidates go straight into the
-        // current-frame reservoirs, which become the next frame's history.
         m_restirInitialCandidateGenerationPass.candidateCount = static_cast<uint32>(m_candidateCount);
-        m_restirInitialCandidateGenerationPass.output =
-            m_spatialReuse ? m_restirSpatialReusePass.input : m_restirSpatialReusePass.output;
         frameGraph.AddPass("ReSTIR_CandidatesGeneration", m_restirInitialCandidateGenerationPass);
 
         if (m_temporalReuse && m_bHistoryValid)
         {
-
-        }
-        else
-        {
+            m_restirTemporalReusePass.historyCapMultiplier = static_cast<uint32>(m_temporalHistoryCap);
+            frameGraph.AddPass("ReSTIR_TemporalReuse", m_restirTemporalReusePass);
         }
 
-        if (m_spatialReuse)
-        {
-            m_restirSpatialReusePass.neighborCount = static_cast<uint32>(m_spatialNeighborCount);
-            m_restirSpatialReusePass.radiusPixels = static_cast<uint32>(m_spatialRadius);
-            frameGraph.AddPass("ReSTIR_SpatialReuse", m_restirSpatialReusePass);
-        }
-        m_restirShadingPass.reservoirs = m_restirSpatialReusePass.output;
+        m_restirSpatialReusePass.neighborCount = m_spatialReuse ? static_cast<uint32>(m_spatialNeighborCount) : 0u;
+        m_restirSpatialReusePass.radiusPixels = static_cast<uint32>(m_spatialRadius);
+        frameGraph.AddPass("ReSTIR_SpatialReuse", m_restirSpatialReusePass);
+
         frameGraph.AddPass("ReSTIR_Shading", m_restirShadingPass);
 
         if (m_accumulate)
@@ -212,6 +204,11 @@ namespace Hydrogen
         ImGui::SeparatorText("ReSTIR");
 
         m_settingsChanged |= ImGui::SliderInt("Candidates", &m_candidateCount, 1, 32);
+        m_settingsChanged |= ImGui::Checkbox("Temporal reuse", &m_temporalReuse);
+        if (m_temporalReuse)
+        {
+            m_settingsChanged |= ImGui::SliderInt("History cap (x M)", &m_temporalHistoryCap, 1, 50);
+        }
         m_settingsChanged |= ImGui::Checkbox("Spatial reuse", &m_spatialReuse);
         if (m_spatialReuse)
         {

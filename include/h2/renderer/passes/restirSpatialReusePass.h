@@ -33,8 +33,8 @@ namespace Hydrogen
         uint32 neighborCount = 5;
         uint32 radiusPixels = 30;
 
-        std::string input = "ReSTIR_InitialReservoirs";
-        std::string output = "ReSTIR_CurrentFrameReservoirs";
+        std::string input = "ReSTIR_WorkingReservoirs";
+        std::string output = "ReSTIR_FinalReservoirs";
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
         void Setup(FGBuilder& builder) override;

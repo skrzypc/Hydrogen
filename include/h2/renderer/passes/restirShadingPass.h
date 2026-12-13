@@ -23,7 +23,7 @@ namespace Hydrogen
             uint32 outputIndex;
         };
 
-        std::string reservoirs = "ReSTIR_InitialReservoirs";
+        std::string reservoirs = "ReSTIR_FinalReservoirs";
         std::string output = "SceneColor";
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;

@@ -25,7 +25,7 @@ namespace Hydrogen
 
         uint32 candidateCount = 8;
 
-        std::string output = "ReSTIR_InitialReservoirs";
+        std::string output = "ReSTIR_WorkingReservoirs";
 
         void Initialize(GpuDevice& device, ShaderCompiler& shaderCompiler) override;
         void Setup(FGBuilder& builder) override;
