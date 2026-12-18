@@ -33,11 +33,8 @@ namespace Hydrogen
         Shader ps(psDesc);
         shaderCompiler.Compile(ps);
 
-        const std::array<DXGI_FORMAT, 3> targetFormats{
-            AlbedoFormat,
-            NormalFormat,
-            RoughnessMetallicFormat,
-        };
+        const std::array<DXGI_FORMAT, 4> targetFormats{AlbedoFormat, NormalFormat, RoughnessMetallicFormat,
+                                                       MotionVectorsFormat};
 
         D3D12_RASTERIZER_DESC2 rasterizerDesc = PipelineState::DefaultRasterizer();
         rasterizerDesc.CullMode = D3D12_CULL_MODE_NONE;
@@ -65,6 +62,7 @@ namespace Hydrogen
         builder.Write("GBuffer_Albedo", FGAccess::Write::RenderTarget, FGLoadOp::Clear);
         builder.Write("GBuffer_Normal", FGAccess::Write::RenderTarget, FGLoadOp::Clear);
         builder.Write("GBuffer_RM", FGAccess::Write::RenderTarget, FGLoadOp::Clear);
+        builder.Write("GBuffer_MotionVectors", FGAccess::Write::RenderTarget, FGLoadOp::Clear);
         builder.Write("SceneDepth", FGAccess::Write::DepthStencil, FGLoadOp::Clear);
 
         const Texture::Desc& desc = builder.GetTextureDesc("GBuffer_Albedo");
@@ -81,11 +79,9 @@ namespace Hydrogen
         cmd->RSSetViewports(1, &viewport);
         cmd->RSSetScissorRects(1, &scissor);
 
-        const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, 3> rtvs{
-            fgExecuteContext.GetRTV("GBuffer_Albedo"),
-            fgExecuteContext.GetRTV("GBuffer_Normal"),
-            fgExecuteContext.GetRTV("GBuffer_RM"),
-        };
+        const std::array<D3D12_CPU_DESCRIPTOR_HANDLE, 4> rtvs{
+            fgExecuteContext.GetRTV("GBuffer_Albedo"), fgExecuteContext.GetRTV("GBuffer_Normal"),
+            fgExecuteContext.GetRTV("GBuffer_RM"), fgExecuteContext.GetRTV("GBuffer_MotionVectors")};
 
         D3D12_CPU_DESCRIPTOR_HANDLE dsv = fgExecuteContext.GetDSV("SceneDepth");
 

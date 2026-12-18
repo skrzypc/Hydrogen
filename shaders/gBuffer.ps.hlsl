@@ -12,7 +12,7 @@ ConstantBuffer<PushConstants> g_push : register(b0, space0);
 
 struct PsIn
 {
-    float4 positionClipSpace : SV_Position;
+    float4 positionScreenSpace : SV_Position;
     float3 normalWorldSpace : NORMAL;
     float4 tangentWorldSpace : TANGENT;
     float2 uvCoords : TEXCOORD0;
@@ -23,6 +23,7 @@ struct PsOut
     float4 albedo : SV_Target0;
     float4 normals : SV_Target1;
     float2 roughnessMetallic : SV_Target2;
+    float2 motionVectors : SV_Target3;
 };
 
 PsOut mainPS(PsIn input)
@@ -52,8 +53,8 @@ PsOut mainPS(PsIn input)
     // Orient the geometric normal toward the camera, then make the shading normal agree with it.
     StructuredBuffer<ViewData> views = ResourceDescriptorHeap[g_frame.viewBufferIndex];
     ViewData view = views[g_frame.mainViewIndex];
-    float3 worldPosition = ReconstructWorldPosition(input.positionClipSpace.xy / view.viewportSize,
-                                                    input.positionClipSpace.z, view.invViewProjectionMx);
+    float3 worldPosition = ReconstructWorldPosition(input.positionScreenSpace.xy / view.viewportSize,
+                                                    input.positionScreenSpace.z, view.invViewProjectionMx);
     float3 geometryNormal = normalize(cross(ddx(worldPosition), ddy(worldPosition)));
     geometryNormal *= dot(geometryNormal, view.worldPosition - worldPosition) < 0.0f ? -1.0f : 1.0f;
     shadingNormal *= dot(geometryNormal, shadingNormal) < 0.0f ? -1.0f : 1.0f;
@@ -77,5 +78,13 @@ PsOut mainPS(PsIn input)
     output.normals = float4(EncodeOctahedral(shadingNormal), EncodeOctahedral(geometryNormal));
     output.roughnessMetallic = float2(roughnessMetallic.x, roughnessMetallic.y);
 
+    float4 prevPositionClipSpace = mul(view.prevViewProjectionMx, float4(worldPosition, 1.0f));
+    float2 prevUvCoords = prevPositionClipSpace.xy / prevPositionClipSpace.w * float2(0.5f, -0.5f) + 0.5f;
+
+    // So later: prevUv = currentUv + motionVector
+    float2 motionVector = prevUvCoords - (input.positionScreenSpace.xy / view.viewportSize);
+
+    output.motionVectors = motionVector;
+    
     return output;
 }

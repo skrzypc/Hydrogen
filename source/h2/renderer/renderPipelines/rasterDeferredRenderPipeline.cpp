@@ -58,6 +58,17 @@ namespace Hydrogen
                                                    .optimizedClearColor = {0.0f, 0.0f},
                                                });
 
+        frameGraph.CreateTexture("GBuffer_MotionVectors", {
+                                                              .width = frameContext.renderWidth,
+                                                              .height = frameContext.renderHeight,
+                                                              .mipLevels = 1,
+                                                              .arraySize = 1,
+                                                              .format = GBufferPass::MotionVectorsFormat,
+                                                              .flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+                                                              .dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                                              .optimizedClearColor = {0.0f, 0.0f},
+                                                          });
+
         frameGraph.CreateTexture("SceneColor", {
                                                    .width = frameContext.renderWidth,
                                                    .height = frameContext.renderHeight,
