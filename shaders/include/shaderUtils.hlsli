@@ -88,4 +88,17 @@ float3 OffsetRayOrigin(const float3 worldPosition, const float3 geometryNormal)
     return worldPosition + geometryNormal * kRayOriginBiasDistance;
 }
 
+// Two values in [-1, 1] as 16-bit snorm each (e.g. an octahedral normal), matching an R16G16_SNORM texel.
+uint PackSnorm2x16(float2 value)
+{
+    int2 quantized = int2(round(clamp(value, -1.0f, 1.0f) * 32767.0f));
+    return (uint(quantized.x) & 0xFFFFu) | (uint(quantized.y) << 16);
+}
+
+float2 UnpackSnorm2x16(uint packed)
+{
+    int2 quantized = int2(int(packed << 16) >> 16, int(packed) >> 16);
+    return max(float2(quantized) / 32767.0f, -1.0f);
+}
+
 #endif // SHADERUTILS_HLSLI

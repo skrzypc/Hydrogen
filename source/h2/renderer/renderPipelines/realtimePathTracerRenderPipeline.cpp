@@ -18,6 +18,7 @@ namespace Hydrogen
         m_pDevice = &device;
 
         m_gBufferPass.Initialize(device, shaderCompiler);
+        m_packSurfacePass.Initialize(device, shaderCompiler);
         m_buildTlasPass.Initialize(device, shaderCompiler);
         m_tonemapPass.Initialize(device, shaderCompiler);
         m_restirInitialCandidateGenerationPass.Initialize(device, shaderCompiler);
@@ -38,6 +39,18 @@ namespace Hydrogen
                                                  .stride = sizeof(Reservoir),
                                                  .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS},
                                     ResourceState{});
+
+        m_pSurfaceHistory = m_pDevice->CreateTexture(L"SurfaceHistory",
+                                                     Texture::Desc{
+                                                         .width = renderWidth,
+                                                         .height = renderHeight,
+                                                         .mipLevels = 1,
+                                                         .arraySize = 1,
+                                                         .format = PackSurfacePass::SurfaceFormat,
+                                                         .flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+                                                         .dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                                     },
+                                                     ResourceState{.layout = D3D12_BARRIER_LAYOUT_COMMON});
 
         m_pAccumulationTarget = m_pDevice->CreateTexture(L"DebugAccumulationTarget",
                                                          Texture::Desc{
@@ -136,6 +149,8 @@ namespace Hydrogen
                                                    .optimizedDepthClearValue = 0.0f,
                                                });
 
+        frameGraph.ImportTexture("SurfaceHistory", m_pSurfaceHistory.get());
+
         const uint32 instanceCount = static_cast<uint32>(frameContext.renderScene.objects.size());
         const AccelerationStructureSizes tlasSizes = m_pDevice->GetTlasPrebuildSizes(instanceCount);
 
@@ -185,6 +200,9 @@ namespace Hydrogen
         frameGraph.AddPass("ReSTIR_SpatialReuse", m_restirSpatialReusePass);
 
         frameGraph.AddPass("ReSTIR_Shading", m_restirShadingPass);
+
+        // After every pass that reads last frame's surfaces.
+        frameGraph.AddPass("PackSurface", m_packSurfacePass);
 
         if (m_accumulate)
         {

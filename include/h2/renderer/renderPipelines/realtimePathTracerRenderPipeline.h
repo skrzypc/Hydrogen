@@ -2,6 +2,7 @@
 
 #include <h2/renderer/renderPipelines/renderPipeline.h>
 #include <h2/renderer/passes/gBufferPass.h>
+#include <h2/renderer/passes/packSurfacePass.h>
 #include <h2/renderer/passes/buildTlasPass.h>
 #include <h2/renderer/passes/tonemapPass.h>
 #include <h2/renderer/passes/restirInitialCandidateGenerationPass.h>
@@ -34,6 +35,7 @@ namespace Hydrogen
 
     private:
         GBufferPass m_gBufferPass{};
+        PackSurfacePass m_packSurfacePass{};
         ReSTIRInitialCandidateGenerationPass m_restirInitialCandidateGenerationPass{};
         ReSTIRTemporalReusePass m_restirTemporalReusePass{};
         ReSTIRSpatialReusePass m_restirSpatialReusePass{};
@@ -47,6 +49,8 @@ namespace Hydrogen
         // PERSISTENT RESOURCES
         // > ReSTIR ping-pong reservoirs.
         std::array<std::unique_ptr<Buffer>, 2> m_ReSTIRReservoirBuffers{};
+        // > Last frame's packed surfaces (depth, normals), overwritten at the end of each frame.
+        std::unique_ptr<Texture> m_pSurfaceHistory{};
 
         // > Debug accumulation target.
         std::unique_ptr<Texture> m_pAccumulationTarget{};
