@@ -18,6 +18,8 @@ struct PushConstants
 struct PassConstants
 {
     uint historyCapMultiplier;
+    uint motionVectorsIndex;
+    uint surfaceHistoryIndex;
 };
 
 ConstantBuffer<PushConstants> g_push : register(b0, space0);
@@ -69,17 +71,31 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
         return;
     }
     
+    float2 uv = (float2(pixel) + 0.5f) / view.viewportSize;
+    float3 surfaceWorldPosition = ReconstructWorldPosition(uv, depth, view.invViewProjectionMx);
+        
+    Texture2D<float2> motionVectors = ResourceDescriptorHeap[g_pass.motionVectorsIndex];
+    
+    float2 prevUv = uv + motionVectors[pixel];
+
+    if (any(prevUv < 0.0f) || any(prevUv >= 1.0f))
+    {
+        return;
+    }
+    
+    uint2 prevPixel = uint2(prevUv * view.viewportSize);
+    uint prevPixelIndex = prevPixel.y * view.viewportSize.x + prevPixel.x;
+    
     RWStructuredBuffer<Reservoir> reservoirBuffer = ResourceDescriptorHeap[g_push.reservoirIndex];
     StructuredBuffer<Reservoir> historyReservoirBuffer = ResourceDescriptorHeap[g_push.historyReservoirIndex];
 
     Reservoir reservoir = reservoirBuffer[pixelIndex];
-    Reservoir historyReservoir = historyReservoirBuffer[pixelIndex];
+    Reservoir historyReservoir = historyReservoirBuffer[prevPixelIndex];
 
     // Cap influence of history reservoir to avoid over-accumulation.
     historyReservoir.sampleCount = min(g_pass.historyCapMultiplier * reservoir.sampleCount, historyReservoir.sampleCount);
 
-    float2 uv = (float2(pixel) + 0.5f) / view.viewportSize;
-    float3 surfaceWorldPosition = ReconstructWorldPosition(uv, depth, view.invViewProjectionMx);
+    float cameraDistance = length(surfaceWorldPosition - view.worldPosition);
     
     Surface surface;
     
@@ -91,15 +107,24 @@ void mainCS(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float4 rawNormals = normalTarget[pixel];
     float3 shadingNormal = DecodeOctahedral(rawNormals.xy);
+    float3 geometryNormal = DecodeOctahedral(rawNormals.zw);
     float3 V = normalize(view.worldPosition - surfaceWorldPosition);
     
-    // TODO: Implement later based on depth and normal differences.
-    bool bHistoryValid = true;
-
     Reservoir temporalReservoir;
     InitializeReservoir(temporalReservoir);
-    
-    if (bHistoryValid)
+
+    Texture2D<uint4> surfaceHistoryTexture = ResourceDescriptorHeap[g_pass.surfaceHistoryIndex];
+
+    uint4 surfaceHistory = surfaceHistoryTexture[prevPixel];
+
+    float prevDepth = asfloat(surfaceHistory.x);
+    float3 prevGeometryNormal = DecodeOctahedral(UnpackSnorm2x16(surfaceHistory.b));
+
+    float3 prevSurfaceWorldPosition = ReconstructWorldPosition(prevUv, prevDepth, view.prevInvViewProjectionMx);
+
+    float prevCameraDistance = length(prevSurfaceWorldPosition - view.prevWorldPosition);
+        
+    if (prevCameraDistance <= 1.1f * cameraDistance && prevCameraDistance >= 0.9f * cameraDistance && dot(geometryNormal, prevGeometryNormal) >= 0.906f)
     {
         float initalPHat = reservoir.lightIndex < g_frame.lightCount ?
             CalculatePHat(lightsBuffer[reservoir.lightIndex], surfaceWorldPosition, surface, shadingNormal, V) :

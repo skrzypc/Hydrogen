@@ -39,6 +39,8 @@ namespace Hydrogen
         builder.Read("SceneDepth", FGAccess::Read::ShaderResource);
 
         builder.Read(history, FGAccess::Read::ShaderResource);
+        builder.Read("SurfaceHistory", FGAccess::Read::ShaderResource);
+        builder.Read("GBuffer_MotionVectors", FGAccess::Read::ShaderResource);
 
         // Read and written in place through a UAV.
         builder.Write(reservoirs, FGAccess::Write::UnorderedAccess);
@@ -70,6 +72,8 @@ namespace Hydrogen
 
         const PassConstants passConstants{
             .historyCapMultiplier = historyCapMultiplier,
+            .motionVectorsIndex = fgExecuteContext.GetSRVIndex("GBuffer_MotionVectors"),
+            .surfaceHistoryIndex = fgExecuteContext.GetSRVIndex("SurfaceHistory")
         };
         graphicsContext.SetComputePassData(passConstants);
 

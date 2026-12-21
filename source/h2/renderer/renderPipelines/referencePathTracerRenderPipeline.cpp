@@ -35,7 +35,7 @@ namespace Hydrogen
         m_buildTlasPass.pScene = &frameContext.gpuScene;
         frameGraph.AddPass("BuildTLAS", m_buildTlasPass);
 
-        m_rayTraceDispatchPass.resetAccumulation = frameContext.sceneChanged;
+        m_rayTraceDispatchPass.resetAccumulation = frameContext.sceneChanged || frameContext.cameraChanged;
         frameGraph.AddPass("RayTraceDispatch", m_rayTraceDispatchPass);
 
         frameGraph.AddPass("Tonemap", m_tonemapPass);

@@ -27,5 +27,6 @@ namespace Hydrogen
         float32 deltaTime = 0.0f;
 
         bool sceneChanged = false;
+        bool cameraChanged = false;
     };
 } // namespace Hydrogen

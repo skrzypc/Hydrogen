@@ -26,6 +26,8 @@ namespace Hydrogen
         struct PassConstants
         {
             uint32 historyCapMultiplier;
+            uint32 motionVectorsIndex;
+            uint32 surfaceHistoryIndex;
         };
 
         uint32 historyCapMultiplier = 20;

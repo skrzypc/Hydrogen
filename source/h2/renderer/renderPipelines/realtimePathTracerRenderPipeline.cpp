@@ -201,13 +201,13 @@ namespace Hydrogen
 
         frameGraph.AddPass("ReSTIR_Shading", m_restirShadingPass);
 
-        // After every pass that reads last frame's surfaces.
         frameGraph.AddPass("PackSurface", m_packSurfacePass);
 
         if (m_accumulate)
         {
             m_accumulationPass.frameNumber = frameContext.frameNumber;
-            m_accumulationPass.resetAccumulation = frameContext.sceneChanged || m_settingsChanged;
+            m_accumulationPass.resetAccumulation =
+                frameContext.sceneChanged || frameContext.cameraChanged || m_settingsChanged;
             frameGraph.AddPass("Accumulation", m_accumulationPass);
         }
         m_settingsChanged = false;
